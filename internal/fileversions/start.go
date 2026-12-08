@@ -2,6 +2,7 @@ package fileversions
 
 import (
 	"net/http"
+	"time"
 
 	apierrors "github.com/safebucket/safebucket/internal/errors"
 	"github.com/safebucket/safebucket/internal/helpers"
@@ -19,19 +20,31 @@ func (m Manager) Start(logger *zap.Logger, bucketID uuid.UUID, body models.FileU
 ) (models.FileUploadResponse, error) {
 	var file models.File
 	var version models.FileVersion
+	var replaced []models.FileVersion
 	err := m.DB.Transaction(func(tx *gorm.DB) error {
 		var err error
-		file, version, err = reserve(tx, bucketID, body, userID, share)
+		file, version, replaced, err = m.reserve(tx, bucketID, body, userID, share)
 		return err
 	})
 	if err != nil {
 		return models.FileUploadResponse{}, err
 	}
+	for _, old := range replaced {
+		if cleanupErr := m.Cleanup(bucketID, file.ID, old.ID); cleanupErr != nil {
+			logger.Warn("Replaced upload cleanup will be retried", zap.Error(cleanupErr))
+		}
+	}
 
 	key := storage.VersionObjectKey(bucketID, version.ID)
 	presigned, err := m.Storage.PresignUpload(key, body.Size, Metadata(file, version, share))
-	if err == nil && presigned.UploadID != "" {
-		if err = m.DB.Model(&version).Update("upload_id", presigned.UploadID).Error; err != nil {
+	if err == nil {
+		result := m.DB.Model(&version).Where("status = ?", models.FileStatusUploading).
+			Update("upload_id", presigned.UploadID)
+		err = result.Error
+		if err == nil && result.RowsAffected == 0 {
+			err = apierrors.New(http.StatusConflict, apierrors.CodeFileUploadInProgress)
+		}
+		if err != nil && presigned.UploadID != "" {
 			if abortErr := m.Storage.AbortMultipartUpload(key, presigned.UploadID); abortErr != nil {
 				logger.Warn("Failed to abort uncommitted upload", zap.Error(abortErr))
 			}
@@ -53,27 +66,35 @@ func (m Manager) Start(logger *zap.Logger, bucketID uuid.UUID, body models.FileU
 	return response, nil
 }
 
-func reserve(tx *gorm.DB, bucketID uuid.UUID, body models.FileUploadBody,
+func (m Manager) reserve(tx *gorm.DB, bucketID uuid.UUID, body models.FileUploadBody,
 	userID *uuid.UUID, share *models.Share,
-) (models.File, models.FileVersion, error) {
+) (models.File, models.FileVersion, []models.FileVersion, error) {
 	if err := sql.LockBucketFileNames(tx, bucketID); err != nil {
-		return models.File{}, models.FileVersion{}, err
+		return models.File{}, models.FileVersion{}, nil, err
 	}
 	file, created, err := findOrCreateFile(tx, bucketID, body, share)
 	if err != nil {
-		return models.File{}, models.FileVersion{}, err
+		return models.File{}, models.FileVersion{}, nil, err
 	}
 	if err = checkShareUpload(tx, share, file); err != nil {
-		return file, models.FileVersion{}, err
+		return file, models.FileVersion{}, nil, err
 	}
 
-	var pending int64
-	if err = tx.Model(&models.FileVersion{}).Where("file_id = ? AND status = ?", file.ID, models.FileStatusUploading).
-		Count(&pending).Error; err != nil {
-		return file, models.FileVersion{}, err
+	var pending []models.FileVersion
+	if err = tx.Where("file_id = ? AND status = ?", file.ID, models.FileStatusUploading).
+		Find(&pending).Error; err != nil {
+		return file, models.FileVersion{}, nil, err
 	}
-	if pending > 0 {
-		return file, models.FileVersion{}, apierrors.New(http.StatusConflict, apierrors.CodeFileUploadInProgress)
+	if len(pending) > 0 {
+		if !body.ReplacePending {
+			return file, models.FileVersion{}, nil, apierrors.New(http.StatusConflict, apierrors.CodeFileUploadInProgress)
+		}
+		cleanupAfter := time.Now().Add(time.Duration(m.FailedUploadCleanupMinutes) * time.Minute)
+		if err = tx.Model(&models.FileVersion{}).
+			Where("file_id = ? AND status = ?", file.ID, models.FileStatusUploading).
+			Updates(map[string]any{"status": models.FileStatusDeleting, "cleanup_after": cleanupAfter}).Error; err != nil {
+			return file, models.FileVersion{}, nil, err
+		}
 	}
 
 	version := models.FileVersion{ID: uuid.New(), FileID: file.ID,
@@ -86,13 +107,13 @@ func reserve(tx *gorm.DB, bucketID uuid.UUID, body models.FileUploadBody,
 			Where("id = ? AND allow_upload = ? AND (max_uploads IS NULL OR current_uploads < max_uploads)", share.ID, true).
 			UpdateColumn("current_uploads", gorm.Expr("current_uploads + 1"))
 		if result.Error != nil {
-			return file, version, result.Error
+			return file, version, nil, result.Error
 		}
 		if result.RowsAffected == 0 {
-			return file, version, apierrors.New(http.StatusForbidden, apierrors.CodeShareMaxUploadsReached)
+			return file, version, nil, apierrors.New(http.StatusForbidden, apierrors.CodeShareMaxUploadsReached)
 		}
 	}
-	return file, version, tx.Create(&version).Error
+	return file, version, pending, tx.Create(&version).Error
 }
 
 func findOrCreateFile(

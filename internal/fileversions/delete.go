@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/safebucket/safebucket/internal/configuration"
 	apierrors "github.com/safebucket/safebucket/internal/errors"
 	"github.com/safebucket/safebucket/internal/models"
 	"github.com/safebucket/safebucket/internal/sql"
@@ -51,7 +50,7 @@ func (m Manager) Delete(
 		updates := map[string]any{"status": models.FileStatusDeleting}
 		if version.Status == models.FileStatusUploading {
 			// Keep a tombstone while an already issued upload URL can still be used.
-			updates["cleanup_after"] = time.Now().Add(configuration.UploadPolicyExpirationInMinutes * time.Minute)
+			updates["cleanup_after"] = time.Now().Add(time.Duration(m.FailedUploadCleanupMinutes) * time.Minute)
 		}
 		if err = tx.Model(&models.FileVersion{ID: version.ID}).Updates(updates).Error; err != nil {
 			return err

@@ -201,7 +201,7 @@ func (s BucketService) GetBucket(
 	bucket.Folders = []models.Folder{}
 
 	now := time.Now()
-	expirationTime := now.Add(-c.UploadPolicyExpirationInMinutes * time.Minute)
+	expirationTime := now.Add(-time.Duration(s.Versions.FailedUploadCleanupMinutes) * time.Minute)
 
 	files := make([]models.File, 0)
 	pendingUpload := s.DB.Model(&models.FileVersion{}).Select("1").

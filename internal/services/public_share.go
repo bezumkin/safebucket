@@ -348,7 +348,7 @@ func (s PublicShareService) UploadShareFile(
 	}
 
 	return s.Versions.Start(logger, share.BucketID, models.FileUploadBody{
-		Name: body.Name, Size: int(body.Size), FolderID: folderID,
+		Name: body.Name, Size: int(body.Size), FolderID: folderID, ReplacePending: body.ReplacePending,
 	}, nil, &share)
 }
 

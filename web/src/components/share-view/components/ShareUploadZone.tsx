@@ -86,11 +86,25 @@ export const ShareUploadZone: FC<IShareUploadZoneProps> = ({
 
       let target: { fileId: string; versionId: string } | undefined;
       try {
-        const presigned = await uploadMutation.mutateAsync({
+        const request = {
           name: file.name,
           size: file.size,
           folder_id: folderId,
-        });
+        };
+        let presigned;
+        try {
+          presigned = await uploadMutation.mutateAsync(request);
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "FILE_UPLOAD_IN_PROGRESS") throw error;
+          abortController.signal.throwIfAborted();
+          if (!window.confirm(t("upload.replace_pending_confirm", { name: file.name }))) {
+            abortController.abort();
+            setUploads((prev) => prev.filter((u) => u.id !== uploadId));
+            return;
+          }
+          abortController.signal.throwIfAborted();
+          presigned = await uploadMutation.mutateAsync({ ...request, replace_pending: true });
+        }
         target = { fileId: presigned.id, versionId: presigned.version_id };
         abortController.signal.throwIfAborted();
 

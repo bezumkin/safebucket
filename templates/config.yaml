@@ -26,6 +26,9 @@ app:
   trash_retention_days: 7
   max_file_versions: 5
   mfa_encryption_key: "ChangeMe32CharacterKeyForAES256!"
+  upload_url_expiry_minutes: 15 # 1–10080 minutes (7 days)
+  download_url_expiry_minutes: 15 # 1–10080 minutes (7 days)
+  failed_upload_cleanup_minutes: 20 # must be at least upload_url_expiry_minutes
   max_upload_size: 53687091200 # 50 Gb
   allow_redirect_download: true
   allow_custom_share_ids: true

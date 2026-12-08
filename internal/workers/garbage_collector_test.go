@@ -129,7 +129,7 @@ func newGCWorker(db *gorm.DB, store storage.IStorage) *GarbageCollectorWorker {
 		DB:       db,
 		Storage:  store,
 		Cache:    memoryCache,
-		Versions: fileversions.Manager{DB: db, Storage: store},
+		Versions: fileversions.Manager{DB: db, Storage: store, FailedUploadCleanupMinutes: 20},
 	}
 }
 

@@ -56,7 +56,7 @@ func (w *GarbageCollectorWorker) Start(ctx context.Context) {
 }
 
 func (w *GarbageCollectorWorker) cleanupStaleUploads(_ context.Context) (int, error) {
-	threshold := time.Now().Add(-GCStaleUploadThreshold)
+	threshold := time.Now().Add(-time.Duration(w.Versions.FailedUploadCleanupMinutes) * time.Minute)
 	versions, err := w.findVersions(
 		"file_versions.status = ? AND file_versions.created_at < ?",
 		models.FileStatusUploading, threshold,

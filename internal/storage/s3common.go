@@ -19,6 +19,7 @@ func presignS3Upload(
 	bucketName, objectPath string,
 	size int,
 	metadata map[string]string,
+	expiryMinutes int,
 ) (PresignedUpload, error) {
 	ctx := context.Background()
 	userMetadata := map[string]string{
@@ -40,7 +41,7 @@ func presignS3Upload(
 
 		presignedURL, err := signingClient.PresignHeader(
 			ctx, http.MethodPut, bucketName, objectPath,
-			c.UploadPolicyExpirationInMinutes*time.Minute, nil, signHeaders,
+			time.Duration(expiryMinutes)*time.Minute, nil, signHeaders,
 		)
 		if err != nil {
 			return PresignedUpload{}, err
@@ -81,7 +82,7 @@ func presignS3Upload(
 
 		presignedURL, partErr := signingClient.PresignHeader(
 			ctx, http.MethodPut, bucketName, objectPath,
-			c.UploadPolicyExpirationInMinutes*time.Minute, reqParams, extraHeaders,
+			time.Duration(expiryMinutes)*time.Minute, reqParams, extraHeaders,
 		)
 		if partErr != nil {
 			if abortErr := s3AbortMultipartUpload(storage, bucketName, objectPath, uploadID); abortErr != nil {

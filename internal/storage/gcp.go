@@ -22,12 +22,13 @@ import (
 )
 
 type GCPStorage struct {
-	BucketName   string
-	storage      *gcs.Client
-	authedClient *http.Client
+	uploadMinutes, downloadMinutes int
+	BucketName                     string
+	storage                        *gcs.Client
+	authedClient                   *http.Client
 }
 
-func NewGCPStorage(bucketName string) IStorage {
+func NewGCPStorage(bucketName string, uploadMinutes, downloadMinutes int) IStorage {
 	ctx := context.Background()
 
 	client, err := gcs.NewClient(ctx)
@@ -48,6 +49,7 @@ func NewGCPStorage(bucketName string) IStorage {
 	}
 
 	return &GCPStorage{
+		uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes,
 		BucketName:   bucketName,
 		storage:      client,
 		authedClient: authedClient,
@@ -63,7 +65,7 @@ func (g GCPStorage) PresignUpload(
 	size int,
 	metadata map[string]string,
 ) (PresignedUpload, error) {
-	expires := time.Now().Add(c.UploadPolicyExpirationInMinutes * time.Minute)
+	expires := time.Now().Add(time.Duration(g.uploadMinutes) * time.Minute)
 
 	headers := map[string]string{}
 	for header, value := range map[string]string{
@@ -339,7 +341,7 @@ func (g GCPStorage) AbortMultipartUpload(objectPath, uploadID string) error {
 func (g GCPStorage) PresignedGetObject(objectPath string, opts GetObjectOptions) (string, error) {
 	signOpts := &gcs.SignedURLOptions{
 		Method:  http.MethodGet,
-		Expires: time.Now().Add(c.UploadPolicyExpirationInMinutes * time.Minute),
+		Expires: time.Now().Add(time.Duration(g.downloadMinutes) * time.Minute),
 	}
 	if opts.InlineContentType != "" {
 		signOpts.QueryParameters = url.Values{

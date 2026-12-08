@@ -25,15 +25,16 @@ import (
 const azureUploadTokenPrefix = "azure:"
 
 type AzureStorage struct {
-	containerName string
-	accountName   string
-	endpoint      string
-	container     *container.Client
-	cred          *blob.SharedKeyCredential
-	signer        *azureSharedKeySigner
+	uploadMinutes, downloadMinutes int
+	containerName                  string
+	accountName                    string
+	endpoint                       string
+	container                      *container.Client
+	cred                           *blob.SharedKeyCredential
+	signer                         *azureSharedKeySigner
 }
 
-func NewAzureStorage(config *models.AzureConfiguration) IStorage {
+func NewAzureStorage(config *models.AzureConfiguration, uploadMinutes, downloadMinutes int) IStorage {
 	accountKey := resolveAzureCredentials(config)
 
 	endpoint := config.Endpoint
@@ -63,6 +64,7 @@ func NewAzureStorage(config *models.AzureConfiguration) IStorage {
 	}
 
 	return &AzureStorage{
+		uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes,
 		containerName: config.ContainerName,
 		accountName:   config.AccountName,
 		endpoint:      endpoint,
@@ -251,7 +253,7 @@ func (a *AzureStorage) AbortMultipartUpload(_, _ string) error {
 
 func (a *AzureStorage) PresignedGetObject(objectPath string, opts GetObjectOptions) (string, error) {
 	values := sas.BlobSignatureValues{
-		ExpiryTime:    time.Now().UTC().Add(c.UploadPolicyExpirationInMinutes * time.Minute),
+		ExpiryTime:    time.Now().UTC().Add(time.Duration(a.downloadMinutes) * time.Minute),
 		Permissions:   (&sas.BlobPermissions{Read: true}).String(),
 		ContainerName: a.containerName,
 		BlobName:      objectPath,

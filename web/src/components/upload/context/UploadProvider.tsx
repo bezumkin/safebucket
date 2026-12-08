@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type React from "react";
 import type {
   IUpload,
@@ -29,6 +30,7 @@ interface UploadRuntime {
 }
 
 export const UploadProvider = ({ children }: { children: React.ReactNode }) => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [uploads, setUploads] = useState<Array<IUpload>>([]);
   const runtimesRef = useRef<Map<string, UploadRuntime>>(new Map());
@@ -80,15 +82,29 @@ export const UploadProvider = ({ children }: { children: React.ReactNode }) => {
       runtimesRef.current.set(uploadId, runtime);
 
       try {
-        const presignedUpload = await api.post<IUploadPresign>(
-          `/buckets/${bucketId}/files`,
-          {
+        const requestUpload = (replacePending: boolean) =>
+          api.post<IUploadPresign>(`/buckets/${bucketId}/files`, {
             name: file.name,
             size: file.size,
             folder_id: folderId,
             expires_at: expiresAt,
-          },
-        );
+            replace_pending: replacePending,
+          });
+        let presignedUpload: IUploadPresign;
+        try {
+          presignedUpload = await requestUpload(false);
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "FILE_UPLOAD_IN_PROGRESS") throw error;
+          abortController.signal.throwIfAborted();
+          if (!window.confirm(t("upload.replace_pending_confirm", { name: file.name }))) {
+            setUploads((prev) =>
+              prev.map((u) => u.id === uploadId ? { ...u, status: "cancelled" } : u),
+            );
+            throw error;
+          }
+          abortController.signal.throwIfAborted();
+          presignedUpload = await requestUpload(true);
+        }
         runtime.target = {
           bucketId,
           fileId: presignedUpload.id,

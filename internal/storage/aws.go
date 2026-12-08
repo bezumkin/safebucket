@@ -18,12 +18,13 @@ import (
 )
 
 type AWSStorage struct {
-	BucketName string
-	storage    *s3.Client
-	presigner  *s3.PresignClient
+	uploadMinutes, downloadMinutes int
+	BucketName                     string
+	storage                        *s3.Client
+	presigner                      *s3.PresignClient
 }
 
-func NewAWSStorage(bucketName string) IStorage {
+func NewAWSStorage(bucketName string, uploadMinutes, downloadMinutes int) IStorage {
 	cfg, err := awsConfig.LoadDefaultConfig(context.Background())
 	if err != nil {
 		zap.L().Fatal("Unable to load SDK config.", zap.Error(err))
@@ -42,7 +43,7 @@ func NewAWSStorage(bucketName string) IStorage {
 
 	presigner := s3.NewPresignClient(client)
 
-	return AWSStorage{BucketName: bucketName, storage: client, presigner: presigner}
+	return AWSStorage{uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes, BucketName: bucketName, storage: client, presigner: presigner}
 }
 
 func (a AWSStorage) GetBucketName() string {
@@ -55,7 +56,7 @@ func (a AWSStorage) PresignUpload(
 	metadata map[string]string,
 ) (PresignedUpload, error) {
 	ctx := context.Background()
-	expires := c.UploadPolicyExpirationInMinutes * time.Minute
+	expires := time.Duration(a.uploadMinutes) * time.Minute
 
 	if int64(size) <= c.MultipartPartSize {
 		presigned, err := a.presigner.PresignPutObject(
@@ -223,7 +224,7 @@ func (a AWSStorage) PresignedGetObject(objectPath string, opts GetObjectOptions)
 	resp, err := a.presigner.PresignGetObject(
 		context.Background(),
 		req,
-		s3.WithPresignExpires(c.UploadPolicyExpirationInMinutes*time.Minute),
+		s3.WithPresignExpires(time.Duration(a.downloadMinutes)*time.Minute),
 	)
 	if err != nil {
 		return "", err

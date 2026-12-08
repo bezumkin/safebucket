@@ -79,10 +79,11 @@ func (f *File) ContentVersionID() uuid.UUID {
 }
 
 type FileUploadBody struct {
-	Name      string     `json:"name"                 validate:"required,filename,max=255"`
-	FolderID  *uuid.UUID `json:"folder_id"            validate:"omitempty,uuid"`
-	Size      int        `json:"size"                 validate:"required,gte=1,maxuploadsize"`
-	ExpiresAt *time.Time `json:"expires_at,omitempty" validate:"omitempty,futuredate"`
+	ReplacePending bool       `json:"replace_pending"`
+	Name           string     `json:"name"                 validate:"required,filename,max=255"`
+	FolderID       *uuid.UUID `json:"folder_id"            validate:"omitempty,uuid"`
+	Size           int        `json:"size"                 validate:"required,gte=1,maxuploadsize"`
+	ExpiresAt      *time.Time `json:"expires_at,omitempty" validate:"omitempty,futuredate"`
 }
 
 type FileUploadResponse struct {

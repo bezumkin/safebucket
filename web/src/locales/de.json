@@ -652,6 +652,7 @@
     }
   },
   "upload": {
+    "replace_pending_confirm": "Ein Upload für „{{name}}“ läuft bereits. Diesen abbrechen und von vorn beginnen? Dadurch kann ein Upload in einem anderen Tab oder durch eine andere Person unterbrochen werden.",
     "uploads": "Uploads",
     "no_uploads_in_progress": "Aktuell keine laufenden Uploads",
     "completed": "Fertig",

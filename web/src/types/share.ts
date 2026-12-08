@@ -64,6 +64,7 @@ export interface IPublicShareResponse {
 }
 
 export interface IShareUploadBody {
+  replace_pending?: boolean;
   name: string;
   size: number;
   folder_id?: string;

@@ -64,8 +64,6 @@ const (
 	EventsBucketEvents   = "bucket_events"
 )
 
-const UploadPolicyExpirationInMinutes = 15
-
 const (
 	UploadMethodPost = "post"
 	UploadMethodPut  = "put"

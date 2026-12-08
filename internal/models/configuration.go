@@ -42,6 +42,9 @@ type AppConfiguration struct {
 	WebURL                           string                 `mapstructure:"web_url"                             validate:"required"`
 	TrashRetentionDays               int                    `mapstructure:"trash_retention_days"                validate:"gte=1,lte=365"`
 	MaxFileVersions                  int                    `mapstructure:"max_file_versions"                   validate:"gte=1,lte=100"`
+	UploadURLExpiryMinutes           int                    `mapstructure:"upload_url_expiry_minutes"           validate:"gte=1,lte=10080"`
+	DownloadURLExpiryMinutes         int                    `mapstructure:"download_url_expiry_minutes"         validate:"gte=1,lte=10080"`
+	FailedUploadCleanupMinutes       int                    `mapstructure:"failed_upload_cleanup_minutes"       validate:"gte=1,gtefield=UploadURLExpiryMinutes"`
 	MaxUploadSize                    int64                  `mapstructure:"max_upload_size"                     validate:"gte=1"`
 	AuthenticatedRequestsPerMinute   int                    `mapstructure:"authenticated_requests_per_minute"   validate:"gte=1"`
 	UnauthenticatedRequestsPerMinute int                    `mapstructure:"unauthenticated_requests_per_minute" validate:"gte=1"`

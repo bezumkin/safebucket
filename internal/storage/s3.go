@@ -17,12 +17,13 @@ import (
 // (Storj, Hetzner, Backblaze B2, Garage, etc.).
 // This provider assumes NO lifecycle policy or bucket notification support.
 type GenericS3Storage struct {
-	BucketName    string
-	storage       *minio.Client
-	signingClient *minio.Client
+	uploadMinutes, downloadMinutes int
+	BucketName                     string
+	storage                        *minio.Client
+	signingClient                  *minio.Client
 }
 
-func NewGenericS3Storage(config *models.S3Configuration) IStorage {
+func NewGenericS3Storage(config *models.S3Configuration, uploadMinutes, downloadMinutes int) IStorage {
 	endpoint := config.Endpoint
 	bucketName := config.BucketName
 
@@ -62,6 +63,7 @@ func NewGenericS3Storage(config *models.S3Configuration) IStorage {
 	}
 
 	return &GenericS3Storage{
+		uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes,
 		BucketName:    bucketName,
 		storage:       minioClient,
 		signingClient: signingClient,
@@ -77,7 +79,7 @@ func (s *GenericS3Storage) PresignUpload(
 	size int,
 	metadata map[string]string,
 ) (PresignedUpload, error) {
-	return presignS3Upload(s.storage, s.signingClient, s.BucketName, objectPath, size, metadata)
+	return presignS3Upload(s.storage, s.signingClient, s.BucketName, objectPath, size, metadata, s.uploadMinutes)
 }
 
 func (s *GenericS3Storage) SupportsMultipart() bool {
@@ -113,7 +115,7 @@ func (s *GenericS3Storage) PresignedGetObject(objectPath string, opts GetObjectO
 		context.Background(),
 		s.BucketName,
 		objectPath,
-		c.UploadPolicyExpirationInMinutes*time.Minute,
+		time.Duration(s.downloadMinutes)*time.Minute,
 		reqParams,
 	)
 	if err != nil {

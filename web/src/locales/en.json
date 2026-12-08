@@ -652,6 +652,7 @@
     }
   },
   "upload": {
+    "replace_pending_confirm": "An upload for \"{{name}}\" is already in progress. Cancel it and start again from the beginning? This may interrupt an upload in another tab or by another user.",
     "uploads": "Uploads",
     "no_uploads_in_progress": "No uploads in progress",
     "completed": "completed",

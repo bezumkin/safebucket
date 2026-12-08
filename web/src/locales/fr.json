@@ -659,6 +659,7 @@
     }
   },
   "upload": {
+    "replace_pending_confirm": "Un téléversement de « {{name}} » est déjà en cours. L’annuler et recommencer depuis le début ? Cela peut interrompre un téléversement dans un autre onglet ou par une autre personne.",
     "uploads": "Téléchargements",
     "no_uploads_in_progress": "Aucun téléchargement en cours",
     "completed": "terminé(s)",

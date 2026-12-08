@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"time"
 
-	c "github.com/safebucket/safebucket/internal/configuration"
 	"github.com/safebucket/safebucket/internal/models"
 
 	"github.com/minio/minio-go/v7"
@@ -14,19 +13,21 @@ import (
 )
 
 type RustFSStorage struct {
-	BucketName    string
-	storage       *minio.Client
-	signingClient *minio.Client
+	uploadMinutes, downloadMinutes int
+	BucketName                     string
+	storage                        *minio.Client
+	signingClient                  *minio.Client
 }
 
 type s3Config struct {
-	bucketName       string
-	endpoint         string
-	externalEndpoint string
-	accessKey        string
-	secretKey        string
-	region           string
-	providerName     string
+	uploadMinutes, downloadMinutes int
+	bucketName                     string
+	endpoint                       string
+	externalEndpoint               string
+	accessKey                      string
+	secretKey                      string
+	region                         string
+	providerName                   string
 }
 
 func newS3Storage(cfg s3Config) IStorage {
@@ -72,14 +73,16 @@ func newS3Storage(cfg s3Config) IStorage {
 	}
 
 	return RustFSStorage{
+		uploadMinutes: cfg.uploadMinutes, downloadMinutes: cfg.downloadMinutes,
 		BucketName:    bucketName,
 		storage:       minioClient,
 		signingClient: signingClient,
 	}
 }
 
-func NewS3Storage(config *models.MinioStorageConfiguration) IStorage {
+func NewS3Storage(config *models.MinioStorageConfiguration, uploadMinutes, downloadMinutes int) IStorage {
 	return newS3Storage(s3Config{
+		uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes,
 		bucketName:       config.BucketName,
 		endpoint:         config.Endpoint,
 		externalEndpoint: config.ExternalEndpoint,
@@ -90,8 +93,9 @@ func NewS3Storage(config *models.MinioStorageConfiguration) IStorage {
 	})
 }
 
-func NewRustFSStorage(config *models.RustFSStorageConfiguration) IStorage {
+func NewRustFSStorage(config *models.RustFSStorageConfiguration, uploadMinutes, downloadMinutes int) IStorage {
 	return newS3Storage(s3Config{
+		uploadMinutes: uploadMinutes, downloadMinutes: downloadMinutes,
 		bucketName:       config.BucketName,
 		endpoint:         config.Endpoint,
 		externalEndpoint: config.ExternalEndpoint,
@@ -123,7 +127,7 @@ func (s RustFSStorage) PresignedGetObject(objectPath string, opts GetObjectOptio
 		context.Background(),
 		s.BucketName,
 		objectPath,
-		c.UploadPolicyExpirationInMinutes*time.Minute,
+		time.Duration(s.downloadMinutes)*time.Minute,
 		reqParams,
 	)
 	if err != nil {
@@ -138,7 +142,7 @@ func (s RustFSStorage) PresignUpload(
 	size int,
 	metadata map[string]string,
 ) (PresignedUpload, error) {
-	return presignS3Upload(s.storage, s.signingClient, s.BucketName, objectPath, size, metadata)
+	return presignS3Upload(s.storage, s.signingClient, s.BucketName, objectPath, size, metadata, s.uploadMinutes)
 }
 
 func (s RustFSStorage) SupportsMultipart() bool {

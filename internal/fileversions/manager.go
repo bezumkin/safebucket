@@ -13,9 +13,10 @@ import (
 )
 
 type Manager struct {
-	DB          *gorm.DB
-	Storage     storage.IStorage
-	MaxVersions int
+	DB                         *gorm.DB
+	Storage                    storage.IStorage
+	FailedUploadCleanupMinutes int
+	MaxVersions                int
 }
 
 type Completion struct {
